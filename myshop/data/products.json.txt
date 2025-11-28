@@ -1,0 +1,49 @@
+[
+  {
+    "id": "001",
+    "category": "上衣",
+    "brand": "Bellot",
+    "productCode": "001",
+    "name": "秋冬厚棉長袖上衣",
+    "basePrice": 290,
+    "sizes": ["80","90","100","110"],
+    "colors": [
+      { "name": "奶茶", "code": "#E8D7BA", "krName": "" },
+      { "name": "淺灰", "code": "#D1D5DB", "krName": "" }
+    ],
+    "colorImages": [
+      "https://placehold.co/600x600/E8D7BA/5c4f4b?text=MilkTea",
+      "https://placehold.co/600x600/D1D5DB/5c4f4b?text=Gray"
+    ]
+  },
+  {
+    "id": "002",
+    "category": "下著",
+    "brand": "Bellot",
+    "productCode": "002",
+    "name": "撞色磨毛高腰內搭褲",
+    "basePrice": 350,
+    "sizes": ["S","M","L"],
+    "colors": [
+      { "name": "黑色", "code": "#000000", "krName": "" }
+    ],
+    "colorImages": [
+      "https://placehold.co/600x600/000000/ffffff?text=Black"
+    ]
+  },
+  {
+    "id": "003",
+    "category": "套裝",
+    "brand": "Bellot",
+    "productCode": "003",
+    "name": "柔軟絨毛套裝",
+    "basePrice": 680,
+    "sizes": ["80","90","100"],
+    "colors": [
+      { "name": "粉奶", "code": "#F7D9D9", "krName": "" }
+    ],
+    "colorImages": [
+      "https://placehold.co/600x600/F7D9D9/5c4f4b?text=Pink"
+    ]
+  }
+]

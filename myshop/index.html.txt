@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>奶油溫暖風 — 童裝選品</title>
+
+<!-- html2canvas: 用 CDN，不需要放檔案 -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<style>
+/* RESET & LAYOUT */
+:root{
+  --bg:#fbf6f1; --card:#fff; --accent:#d5b898; --accent-2:#f7dde2; --text:#5c4f4b; --muted:#9a8f8a;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif; -webkit-font-smoothing:antialiased;}
+#app{max-width:1200px;margin:0 auto;height:100vh;display:flex;flex-direction:column;}
+
+/* Header */
+.header{background:linear-gradient(90deg,var(--accent-2),#fff);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 6px 18px rgba(0,0,0,0.03);}
+.logo{font-weight:800;font-size:1.1rem;}
+.search{flex:1;margin-left:18px;max-width:520px;}
+.search input{width:100%;padding:8px 12px;border-radius:999px;border:1px solid #eee;background:white;}
+
+/* Main */
+.main{flex:1;display:flex;gap:18px;padding:18px;overflow:hidden;}
+.sidebar{width:260px;flex-shrink:0;overflow:auto;padding-bottom:40px;}
+.content{flex:1;height:100%;overflow:auto;padding-bottom:80px;}
+
+/* Cards */
+.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 6px 18px rgba(0,0,0,0.03);}
+
+/* Category / Brand chips */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.chip{padding:6px 10px;border-radius:999px;background:#fff;border:1px solid #efe6de;color:var(--muted);cursor:pointer;font-size:0.95rem}
+.chip.active{background:var(--accent);color:var(--text);border-color:var(--accent);font-weight:700}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:900px){ .grid{grid-template-columns:repeat(4,1fr)} }
+
+/* Product card */
+.prod{display:flex;flex-direction:column;cursor:pointer}
+.prod .imgwrap{width:100%;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#f7f4f1}
+.prod img{width:100%;height:100%;object-fit:cover;display:block}
+.prod .meta{padding-top:8px;display:flex;justify-content:space-between;align-items:end}
+.prod h4{margin:0;font-size:0.95rem;line-height:1.2}
+.price{font-weight:800;color:#ef4444}
+
+/* Detail footer (fixed) */
+.detail-footer{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(980px,calc(100% - 40px));background:var(--card);border-radius:12px;padding:10px 14px;box-shadow:0 14px 28px rgba(0,0,0,0.08);display:flex;gap:12px;align-items:center;z-index:120}
+.btn{background:var(--accent);border:none;color:white;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:700}
+.btn.secondary{background:transparent;border:1px solid var(--accent);color:var(--text)}
+
+/* Cart modal (simple) */
+.modal{position:fixed;right:20px;bottom:80px;width:360px;max-height:70vh;overflow:auto;padding:12px;border-radius:12px;background:var(--card);box-shadow:0 20px 40px rgba(0,0,0,0.12);z-index:130}
+
+/* Color swatches */
+.swatches{display:flex;gap:8px;margin-top:8px}
+.swatch{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,0.06)}
+.swatch.selected{transform:scale(1.05);border-color:var(--text)}
+
+/* Form */
+.input{width:100%;padding:10px;border-radius:8px;border:1px solid #eee;}
+
+/* receipt preview */
+#receipt{background:#fff;padding:16px;border-radius:10px;}
+
+/* helper */
+.small{font-size:0.85rem;color:var(--muted)}
+.hidden{display:none}
+
+/* hide page scrollbar but allow inner scroll */
+html,body{overflow:hidden}
+.content, .sidebar { -webkit-overflow-scrolling: touch; }
+
+/* responsive tweaks */
+@media(max-width:720px){
+  .sidebar{display:none}
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .detail-footer{width:calc(100% - 24px);left:12px;transform:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="logo">aifangkids</div>
+      <div class="search"><input id="q" placeholder="搜尋商品 / 品牌 / 型號" oninput="applyFilters()"/></div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="small">折扣狀態（僅可檢視）</div>
+      <div id="discountBadge" class="chip">載入中</div>
+      <button class="btn secondary" onclick="openCart()">購物車 (<span id="badge">0</span>)</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <aside class="sidebar">
+      <div class="card">
+        <h3>分類</h3>
+        <div id="categories" class="chips"></div>
+      </div>
+
+      <div class="card">
+        <h3>品牌</h3>
+        <div id="brands" class="chips"></div>
+      </div>
+
+      <div class="card">
+        <h3>連結/管理</h3>
+        <div style="display:flex;gap:8px;flex-direction:column">
+          <button class="btn" onclick="location.href='admin.html'">管理後台（Admin）</button>
+          <button class="btn secondary" onclick="location.reload()">重新載入</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="content">
+      <div id="product-area">
+        <div style="display:flex;justify-content:space-between;align-items:end;margin-bottom:8px">
+          <h2 id="title">全部商品</h2>
+          <div class="small" id="count"></div>
+        </div>
+
+        <div id="grid" class="grid"></div>
+      </div>
+
+      <!-- product detail area (rendered into content when open) -->
+      <div id="detailView" class="hidden"></div>
+    </section>
+  </div>
+
+  <!-- footer actions -->
+  <div class="detail-footer" style="display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;gap:12px;align-items:center">
+      <div><strong id="footer-product-name">尚未選擇商品</strong><div class="small" id="footer-variant"></div></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <div><button class="btn secondary" onclick="openCart()">前往購物車</button></div>
+      <div><button class="btn" id="addCartBtn" onclick="addToCartFromFooter()" disabled>加入購物車</button></div>
+    </div>
+  </div>
+
+  <!-- cart modal -->
+  <div id="cartModal" class="modal hidden">
+    <h3>購物車</h3>
+    <div id="cartList"></div>
+    <div style="margin-top:8px">
+      <div class="small">付款方式</div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="chip" id="pay_transfer" onclick="setPayment('transfer')">匯款 (7折)</button>
+        <button class="chip" id="pay_cod" onclick="setPayment('cod')">貨到付款 (8折)</button>
+      </div>
+      <div style="margin-top:12px">
+        <div class="small">配送方式</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="chip" id="ship_711" onclick="setShipping('711')">7-11取貨</button>
+          <button class="chip" id="ship_home" onclick="setShipping('home')">黑貓宅配</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="small">收件人資訊</div>
+        <input class="input" id="rec_name" placeholder="收件人姓名">
+        <input class="input" id="rec_phone" placeholder="手機號碼" style="margin-top:6px">
+        <input class="input" id="rec_addr" placeholder="7-11 店號或宅配地址" style="margin-top:6px">
+      </div>
+
+      <div style="margin-top:12px">
+        <div id="summary" class="small"></div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn" onclick="checkoutLine()">一鍵 LINE 登記</button>
+          <button class="btn secondary" onclick="downloadReceiptPNG()">匯出收據 PNG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================
+   Data paths & basic state
+   ========================= */
+const PRODUCTS_PATH = 'data/products.json';
+const CONFIG_PATH = 'data/config.json';
+let PRODUCTS = [];
+let CONFIG = { discountDefault:1, creatorKey:'changeme', lineId:'' };
+let CATEGORIES = [];
+let BRANDS = [];
+let CART = JSON.parse(localStorage.getItem('aifang_cart_v1')||'[]');
+let CURRENT = { product:null, size:'', color:'', qty:1 };
+let paymentMethod='transfer', shippingMethod='711';
+
+/* =========================
+   Utilities
+   ========================= */
+function $(id){return document.getElementById(id)}
+function fmt(n){return Number(n).toLocaleString('en-US')}
+
+/* =========================
+   Load data
+   ========================= */
+async function loadAll(){
+  try{
+    const [pRes,cRes] = await Promise.all([fetch(PRODUCTS_PATH), fetch(CONFIG_PATH)]);
+    if(!pRes.ok) throw new Error('找不到 products.json');
+    PRODUCTS = await pRes.json();
+
+    if(cRes.ok) CONFIG = await cRes.json();
+    else console.warn('config.json not found, using defaults');
+
+    buildIndex();
+  }catch(err){
+    console.error(err); document.querySelector('#grid').innerHTML = '<div class="card">載入資料失敗，請檢查 data/products.json 路徑。</div>';
+  }
+}
+loadAll();
+
+/* =========================
+   Build index / UI
+   ========================= */
+function buildIndex(){
+  // categories and brands
+  CATEGORIES = Array.from(new Set(PRODUCTS.map(p => p.category || '其他'))).filter(Boolean);
+  BRANDS = Array.from(new Set(PRODUCTS.map(p => p.brand || '選品'))).filter(Boolean);
+
+  renderCategoryChips();
+  renderBrandChips();
+  renderGrid(PRODUCTS);
+  updateBadge();
+  renderDiscountBadge();
+}
+
+function renderCategoryChips(){
+  const el = $('categories'); el.innerHTML = '';
+  const allBtn = document.createElement('div'); allBtn.className='chip active'; allBtn.innerText='全部商品'; allBtn.onclick=()=>{setCategory('all')}; el.appendChild(allBtn);
+  CATEGORIES.forEach(cat=>{
+    const d=document.createElement('div'); d.className='chip'; d.innerText=cat; d.onclick=()=>setCategory(cat); el.appendChild(d);
+  });
+}
+function renderBrandChips(){
+  const el = $('brands'); el.innerHTML = '';
+  BRANDS.forEach(b=>{
+    const d=document.createElement('div'); d.className='chip'; d.innerText=b; d.onclick=()=>toggleBrand(b); el.appendChild(d);
+  });
+}
+
+let activeCategory='all', activeBrands=new Set(), searchQuery='';
+function setCategory(cat){ activeCategory=cat; applyFilters(); highlightCategoryChip(cat); }
+function highlightCategoryChip(cat){
+  document.querySelectorAll('#categories .chip').forEach(ch=>ch.classList.remove('active'));
+  document.querySelectorAll('#categories .chip').forEach(ch=>{ if(ch.innerText===cat || (cat==='all' && ch.innerText==='全部商品')) ch.classList.add('active')});
+}
+function toggleBrand(b){ selected = activeBrands.has(b); if(selected) activeBrands.delete(b); else activeBrands.add(b); applyFilters(); document.querySelectorAll('#brands .chip').forEach(ch=>ch.classList.toggle('selected', activeBrands.has(ch.innerText))); }
+
+function applyFilters(){
+  searchQuery = $('q').value.trim().toLowerCase();
+  let list = PRODUCTS.slice();
+  if(activeCategory!=='all') list = list.filter(p=>p.category===activeCategory);
+  if(activeBrands.size>0) list = list.filter(p=>activeBrands.has(p.brand));
+  if(searchQuery) list = list.filter(p=>(p.name||'').toLowerCase().includes(searchQuery) || (p.brand||'').toLowerCase().includes(searchQuery) || (p.productCode||'').toLowerCase().includes(searchQuery));
+  renderGrid(list);
+}
+
+function renderGrid(list){
+  const grid = $('grid'); grid.innerHTML='';
+  $('count').innerText = `${list.length} 件`;
+  list.forEach(p=>{
+    const div = document.createElement('div'); div.className='card prod';
+    div.onclick = ()=> openDetail(p.id);
+    const img = p.colorImages && p.colorImages[0] ? p.colorImages[0] : 'https://placehold.co/600x600/f7dde2/5c4f4b?text=No+Image';
+    div.innerHTML = `<div class="imgwrap"><img src="${img}" alt="${p.name}" onerror="this.onerror=null;this.src='https://placehold.co/600x600/f7dde2/5c4f4b?text=No+Image'"></div>
+                     <div style="padding-top:8px"><h4>${p.name}</h4><div style="display:flex;justify-content:space-between;align-items:center"><div class="small">${p.brand}</div><div class="price">$${fmt(Math.floor(p.basePrice))}</div></div></div>`;
+    grid.appendChild(div);
+  });
+}
+
+/* =========================
+   Detail view
+   ========================= */
+function openDetail(id){
+  const p = PRODUCTS.find(x=>x.id==id); if(!p) return;
+  CURRENT.product = p; CURRENT.size=''; CURRENT.color=(p.colors && p.colors[0]) ? p.colors[0].name : ''; CURRENT.qty = 1;
+  // render detail inside content area
+  const detail = $('detailView'); detail.classList.remove('hidden'); document.querySelector('.content').scrollTop = 0;
+  const img0 = p.colorImages && p.colorImages[0] ? p.colorImages[0] : '';
+  let imgsHtml = (p.colorImages||[]).map((u,i)=>`<img src="${u}" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;margin-bottom:8px" onerror="this.onerror=null;this.src='https://placehold.co/600x600/f7dde2/5c4f4b?text=No+Image'">`).join('');
+  let sizes = (p.sizes||[]).map(s=>`<option value="${s}">${s}</option>`).join('');
+  let swatches = (p.colors||[]).map((c, i)=>`<div class="swatch ${i===0?'selected':''}" style="background:${c.code||'#F3F4F6'}" onclick="selectColorIndex(${i})" title="${c.name}"></div>`).join('');
+  $('product-area').innerHTML = `<div>
+      <button class="btn secondary" onclick="backToGrid()">← 返回</button>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px">
+        <div style="flex:1;min-width:260px">${imgsHtml || `<div style='height:300px;background:#f3f3f3;border-radius:12px'></div>`}</div>
+        <div style="flex:1;min-width:260px">
+          <h2>${p.name}</h2>
+          <div class="small">${p.brand} • ${p.productCode || ''}</div>
+          <div style="margin-top:10px"><span class="original-price small">原價 $${fmt(p.basePrice)}</span> <span class="discounted-price price">$${fmt(Math.floor(p.basePrice * (CONFIG.discountDefault || 1)))}</span></div>
+          <div style="margin-top:12px"><label class="small">尺寸</label><select id="sizeSel" class="input" onchange="CURRENT.size=this.value;checkAddBtn()"><option value=''>請選尺寸</option>${sizes}</select></div>
+          <div style="margin-top:12px"><label class="small">顏色</label><div class="swatches">${swatches}</div></div>
+          <div style="margin-top:12px"><label class="small">數量</label><input type="number" id="qtySel" class="input" value="1" min="1" onchange="CURRENT.qty=parseInt(this.value)||1"></div>
+          <div style="margin-top:12px"><button id="detailAddBtn" class="btn" onclick="addToCartFromDetail()" disabled>加入購物車</button></div>
+          <div style="margin-top:10px" class="small">商品說明或其他資訊可放在此處。</div>
+        </div>
+      </div>
+    </div>`;
+  checkAddBtn();
+  // update footer
+  $('footer-product-name').innerText = p.name;
+  $('footer-variant').innerText = `${p.brand} • ${p.productCode||''}`;
+  $('addCartBtn').disabled = false;
+}
+
+function selectColorIndex(i){
+  const p = CURRENT.product; if(!p) return;
+  const color = p.colors && p.colors[i] ? p.colors[i].name : '';
+  CURRENT.color = color;
+  // switch main image to this index if exists
+  const url = p.colorImages && p.colorImages[i] ? p.colorImages[i] : p.colorImages[0];
+  // update the displayed first image (we just re-render detail)
+  openDetail(CURRENT.product.id);
+}
+
+function backToGrid(){
+  // restore product area grid
+  $('product-area').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:end;margin-bottom:8px">
+          <h2 id="title">全部商品</h2>
+          <div class="small" id="count"></div>
+        </div><div id="grid" class="grid"></div>`;
+  buildIndex(); applyFilters();
+}
+
+/* =========================
+   Add to cart & cart logic (merge same product+size+color)
+   ========================= */
+function checkAddBtn(){
+  const btn = $('detailAddBtn');
+  const size = $('sizeSel') ? $('sizeSel').value : '';
+  btn.disabled = !size;
+  $('addCartBtn').disabled = !size;
+}
+
+function addToCartFromDetail(){
+  if(!CURRENT.product) return;
+  const p = CURRENT.product;
+  const size = document.getElementById('sizeSel').value || CURRENT.size;
+  const color = CURRENT.color;
+  const qty = parseInt(document.getElementById('qtySel').value) || 1;
+  mergeIntoCart({ id:p.id, code:p.productCode, name:p.name, brand:p.brand, price: p.basePrice, size, color, qty });
+  saveCart(); renderCart();
+  alert('已加入購物車');
+}
+
+function addToCartFromFooter(){
+  if(!CURRENT.product) return addToCartFromDetail();
+  addToCartFromDetail();
+}
+
+function mergeIntoCart(item){
+  // merge by id + size + color
+  const same = CART.find(c => c.id===item.id && c.size===item.size && c.color===item.color);
+  if(same) same.qty += item.qty;
+  else CART.push(item);
+}
+
+function saveCart(){ localStorage.setItem('aifang_cart_v1', JSON.stringify(CART)); updateBadge(); }
+
+/* =========================
+   Cart rendering & summary
+   ========================= */
+function openCart(){
+  $('cartModal').classList.toggle('hidden');
+  renderCart();
+}
+function updateBadge(){ $('badge').innerText = CART.reduce((s,i)=>s + (i.qty||0), 0); }
+
+function renderCart(){
+  const el = $('cartList'); el.innerHTML = '';
+  if(CART.length===0) { el.innerHTML = '<div class="small">購物車空</div>'; $('summary').innerText=''; updateBadge(); return; }
+  let subtotal = 0;
+  CART.forEach((it, idx)=>{
+    const price = Math.floor(it.price);
+    const total = price * it.qty;
+    subtotal += total;
+    const row = document.createElement('div'); row.className='card';
+    row.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>${it.name}</strong><div class="small">${it.brand} • ${it.code || ''}</div><div class="small">${it.color} / ${it.size}</div></div>
+        <div style="text-align:right"><div class="price">$${fmt(price)}</div>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+            <button class="chip" onclick="changeQty(${idx}, -1)">-</button>
+            <span>${it.qty}</span>
+            <button class="chip" onclick="changeQty(${idx}, 1)">+</button>
+          </div>
+          <div class="small" style="margin-top:6px">小計 $${fmt(total)}</div>
+          <div style="margin-top:6px"><button class="chip" onclick="removeItem(${idx})">刪除</button></div>
+        </div>
+      </div>`;
+    el.appendChild(row);
+  });
+
+  // discount logic: payment-based or creator default (read from CONFIG)
+  // Payment choices in UI will change rate when selected at checkout; here show current selected payment discount
+  const payRate = (paymentMethod==='transfer') ? 0.7 : 0.8; // checkout-time rates
+  const discountByCreator = CONFIG.discountDefault || 1; // this value used for detail display; creator can set default in config
+  const discounted = Math.round(subtotal * discountByCreator);
+  const shipFee = subtotal>=1500 ? 0 : 38;
+  const final = Math.round(discounted + shipFee);
+
+  $('summary').innerHTML = `商品總額： $${fmt(subtotal)}<br>折扣(${(discountByCreator===1)?'無':(discountByCreator*10)+'折'})： $${fmt(subtotal - discounted)}<br>運費： $${fmt(shipFee)}<br><strong>訂單總金額： $${fmt(final)}</strong>`;
+
+  updateBadge();
+}
+
+/* =========================
+   cart utils
+   ========================= */
+function changeQty(idx, delta){
+  CART[idx].qty = Math.max(1, CART[idx].qty + delta);
+  saveCart(); renderCart();
+}
+function removeItem(idx){ CART.splice(idx,1); saveCart(); renderCart(); }
+
+/* =========================
+   checkout / LINE / PNG
+   ========================= */
+function setPayment(m){ paymentMethod=m; renderCart(); }
+function setShipping(s){ shippingMethod=s; renderCart(); }
+
+function checkoutLine(){
+  // validate info
+  const name = $('rec_name').value.trim();
+  const phone = $('rec_phone').value.trim();
+  const addr = $('rec_addr').value.trim();
+  if(!name || !phone || !addr){ alert('請填寫收件人資訊'); return; }
+
+  // build message
+  let subtotal = CART.reduce((s,i)=>s + i.price*i.qty, 0);
+  const discountRate = CONFIG.discountDefault || 1;
+  const discountedSubtotal = Math.round(subtotal * discountRate);
+  const shipFee = subtotal>=1500 ? 0 : 38;
+  const final = discountedSubtotal + shipFee;
+
+  let msg = `Hello 🍒 這是我的訂單🧾\n\n`;
+  CART.forEach(it=>{
+    msg += `${it.name} / ${it.color} / ${it.size} x${it.qty}\n價格：TWD ${it.price} 小計：TWD ${it.price*it.qty}\n\n`;
+  });
+  msg += `商品總金額：${subtotal}\n`;
+  msg += `折扣：${(discountRate===1)?'無':(discountRate*10)+'折'}\n`;
+  msg += `運費：${shipFee}\n`;
+  msg += `訂單總金額：${final}\n\n`;
+  msg += `配送方式：${shippingMethod}\n收件人：${name}\n電話：${phone}\n地址/門市：${addr}\n\n`;
+  msg += `備註：\n`;
+
+  // open LINE (use config.lineId if present; fallback to general share)
+  if(CONFIG.lineId){
+    // for official account format: use OA message link (user -> OA)
+    // note: this link may behave differently per LINE policies, we fallback to msg share
+    const oaUrl = `https://line.me/R/oaMessage/${CONFIG.lineId}/?${encodeURIComponent(msg)}`;
+    window.open(oaUrl,'_blank');
+  } else {
+    // fallback to generic share (LINE app will open)
+    const url = `https://line.me/R/msg/text/?${encodeURIComponent(msg)}`;
+    window.open(url,'_blank');
+  }
+}
+
+/* =========================
+   PNG export (receipt)
+   ========================= */
+function downloadReceiptPNG(){
+  const receiptEl = document.createElement('div');
+  receiptEl.id='receipt';
+  receiptEl.style.width='600px';
+  receiptEl.style.padding='20px';
+  receiptEl.style.background='#fff';
+  // build receipt html
+  let subtotal = CART.reduce((s,i)=>s + i.price*i.qty, 0);
+  const discountRate = CONFIG.discountDefault || 1;
+  const discountedSubtotal = Math.round(subtotal * discountRate);
+  const shipFee = subtotal>=1500 ? 0 : 38;
+  const final = discountedSubtotal + shipFee;
+
+  let html = `<h3 style="margin:0 0 10px 0;">訂單明細</h3>`;
+  CART.forEach(it=>{
+    html += `<div style="display:flex;justify-content:space-between"><div>${it.name} / ${it.color} / ${it.size} x${it.qty}</div><div>$${it.price*it.qty}</div></div>`;
+  });
+  html += `<hr><div style="display:flex;justify-content:space-between"><div>小計</div><div>$${subtotal}</div></div>`;
+  html += `<div style="display:flex;justify-content:space-between"><div>折扣</div><div>-$${subtotal - discountedSubtotal}</div></div>`;
+  html += `<div style="display:flex;justify-content:space-between"><div>運費</div><div>$${shipFee}</div></div>`;
+  html += `<div style="display:flex;justify-content:space-between;font-weight:800"><div>總計</div><div>$${final}</div></div>`;
+  receiptEl.innerHTML = html;
+
+  document.body.appendChild(receiptEl);
+  html2canvas(receiptEl, {scale:2}).then(canvas=>{
+    const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download='receipt.png'; a.click();
+    document.body.removeChild(receiptEl);
+  });
+}
+
+/* =========================
+   Discount badge
+   ========================= */
+function renderDiscountBadge(){
+  const el = $('discountBadge');
+  const d = CONFIG.discountDefault || 1;
+  el.innerText = d===1 ? '無折扣' : (d*10)+' 折 (創作者設定)';
+}
+
+/* =========================
+   Save / Load helpers (cart persistence)
+   ========================= */
+window.addEventListener('beforeunload',()=>saveCart());
+
+/* expose some for developer debugging */
+window._CART = CART;
+window._PROD = PRODUCTS;
+
+/* =========================
+   initial render
+   ========================= */
+document.querySelector('.detail-footer').style.display = 'flex';
+</script>
+</body>
+</html>

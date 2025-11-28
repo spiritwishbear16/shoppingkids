@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Admin — 商品管理</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#fff7f2;padding:18px;color:#4d3b2f}
+.container{max-width:980px;margin:0 auto}
+h1{color:#6a4e3b}
+.panel{background:#fff;border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(0,0,0,0.05)}
+.row{border:1px dashed #eee;padding:8px;margin-bottom:8px;border-radius:8px;background:#fff}
+label{display:block;margin-top:6px;font-size:13px}
+input,textarea,select{width:100%;padding:8px;border-radius:6px;border:1px solid #e6d9cf;margin-top:6px}
+.btn{background:#d5b898;color:#fff;padding:8px 10px;border-radius:8px;border:none;cursor:pointer;margin-top:8px}
+.small{font-size:13px;color:#666}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>商品管理（Admin）</h1>
+  <div class="panel">
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button class="btn" onclick="newItem()">新增商品</button>
+      <button class="btn" onclick="loadProductsFile()">從本機載入 products.json</button>
+      <button class="btn" onclick="downloadProducts()">下載 products.json</button>
+      <button class="btn" onclick="copyProducts()">複製 JSON</button>
+    </div>
+
+    <div>
+      <label>全站設定（config.json）</label>
+      <input id="cfg_discount" placeholder="折扣（例如 1 或 0.7）">
+      <input id="cfg_lineid" placeholder="LINE OA ID (例如 @xxxxx) 或留空">
+      <button class="btn" onclick="saveConfig()">儲存設定</button>
+    </div>
+
+    <hr>
+
+    <div id="list"></div>
+
+    <input type="file" id="fileInput" accept=".json" style="display:none" onchange="handleFile(event)">
+  </div>
+
+  <h3>預覽</h3>
+  <div id="preview" class="panel small"></div>
+</div>
+
+<script>
+let items = [];
+
+function newItem(){
+  items.unshift({ id:Date.now().toString(), category:'上衣', brand:'Bellot', productCode:'', name:'新商品', basePrice:100, sizes:['M'], colors:[{name:'灰',code:'#ddd'}], colorImages:['https://placehold.co/600x600/ddd/222?text=NoImage'] });
+  renderList(); renderPreview();
+}
+function renderList(){
+  const root = document.getElementById('list'); root.innerHTML='';
+  items.forEach((p,idx)=>{
+    const div = document.createElement('div'); div.className='row';
+    div.innerHTML = `
+      <label>id</label><input value="${p.id}" onchange="update(${idx}, 'id', this.value)">
+      <label>category</label><input value="${p.category}" onchange="update(${idx}, 'category', this.value)">
+      <label>brand</label><input value="${p.brand}" onchange="update(${idx}, 'brand', this.value)">
+      <label>productCode</label><input value="${p.productCode||''}" onchange="update(${idx}, 'productCode', this.value)">
+      <label>name</label><input value="${p.name||''}" onchange="update(${idx}, 'name', this.value)">
+      <label>basePrice</label><input value="${p.basePrice||0}" onchange="update(${idx}, 'basePrice', this.value)">
+      <label>sizes (逗號)</label><input value="${(p.sizes||[]).join(',')}" onchange="update(${idx}, 'sizes', this.value)">
+      <label>colors (格式：名稱|HEX, 例如 紅|#ff0000,藍|#0000ff)</label><input value="${(p.colors||[]).map(c=>c.name+'|'+(c.code||'')).join(',')}" onchange="update(${idx}, 'colors', this.value)">
+      <label>colorImages (換行或逗號分隔)</label><textarea onchange="update(${idx}, 'colorImages', this.value)">${(p.colorImages||[]).join('\\n')}</textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button onclick="moveUp(${idx})" class="btn">上移</button>
+        <button onclick="moveDown(${idx})" class="btn">下移</button>
+        <button onclick="remove(${idx})" style="background:#ef4444" class="btn">刪除</button>
+      </div>
+    `;
+    root.appendChild(div);
+  });
+}
+
+function update(i,key,val){
+  if(key==='sizes') items[i].sizes = val.split(',').map(s=>s.trim()).filter(Boolean);
+  else if(key==='colors') items[i].colors = val.split(',').map(pair=>{ const [n,c]=pair.split('|').map(x=>x?x.trim():''); return {name:n||'', code:c||'#F3F4F6'}});
+  else if(key==='colorImages') items[i].colorImages = val.split(/\\r?\\n|,/).map(x=>x.trim()).filter(Boolean);
+  else if(key==='basePrice') items[i].basePrice = parseInt(val)||0;
+  else items[i][key] = val;
+  renderPreview();
+}
+
+function renderPreview(){
+  const p = document.getElementById('preview'); p.innerHTML='';
+  items.forEach(it=> p.innerHTML += `<div style="padding:8px;border-bottom:1px solid #eee"><strong>${it.name}</strong> • ${it.brand} • ${it.category} • $${it.basePrice}</div>`);
+}
+
+function remove(i){ items.splice(i,1); renderList(); renderPreview(); }
+function moveUp(i){ if(i<=0) return; [items[i-1],items[i]]=[items[i],items[i-1]]; renderList(); renderPreview(); }
+function moveDown(i){ if(i>=items.length-1) return; [items[i+1],items[i]]=[items[i],items[i+1]]; renderList(); renderPreview(); }
+
+function downloadProducts(){
+  const data = JSON.stringify(items, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='products.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+function copyProducts(){ navigator.clipboard.writeText(JSON.stringify(items, null, 2)).then(()=>alert('已複製到剪貼簿')); }
+
+function loadProductsFile(){ document.getElementById('fileInput').click(); }
+function handleFile(e){
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = evt => {
+    try{ items = JSON.parse(evt.target.result); renderList(); renderPreview(); alert('載入成功'); }catch(err){ alert('JSON 解析錯誤: '+err.message) }
+  }; r.readAsText(f);
+}
+
+function removeAll(){ items=[]; renderList(); renderPreview(); }
+
+function saveConfig(){
+  const d = parseFloat(document.getElementById('cfg_discount').value) || 1;
+  const lid = document.getElementById('cfg_lineid').value.trim();
+  const cfg = { discountDefault: d, creatorKey:'changeme', lineId: lid };
+  const blob = new Blob([JSON.stringify(cfg,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='config.json'; a.click();
+  URL.revokeObjectURL(url);
+  alert('已產生 config.json 下載，請上傳到 data/config.json 至 GitHub');
+}
+
+// auto load existing if available
+fetch('data/products.json').then(r=>{ if(r.ok) return r.json(); throw new Error('no'); }).then(j=>{ items=j; renderList(); renderPreview(); }).catch(()=>{ items=[]; renderList(); renderPreview(); });
+fetch('data/config.json').then(r=>r.json()).then(c=>{ if(c){ document.getElementById('cfg_discount').value = c.discountDefault || 1; document.getElementById('cfg_lineid').value = c.lineId || ''; } }).catch(()=>{});
+</script>
+</body>
+</html>
